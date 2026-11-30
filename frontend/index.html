@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Banking Prototype</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            padding: 40px;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+        }
+
+        button {
+            background: #1e40af;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        pre {
+            background: #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Online Banking Prototype</h1>
+        <p>CP400V - Cloud Computing</p>
+
+        <h2>Infrastructure Testing</h2>
+
+        <p>Verify communication between application services.</p>
+
+        <button onclick="checkService('/api/health')">
+            Check Backend
+        </button>
+
+        <button onclick="checkService('/api/health/database')">
+            Check Database
+        </button>
+
+        <pre id="result">Select a service to test.</pre>
+    </div>
+
+    <script>
+        async function checkService(endpoint) {
+            const result = document.getElementById("result");
+
+            try {
+                const response = await fetch(endpoint);
+                const data = await response.json();
+
+                result.textContent =
+                    "HTTP Status: " + response.status + "\n" +
+                    JSON.stringify(data, null, 2);
+
+            } catch (error) {
+                result.textContent =
+                    "Connection failed: " + error.message;
+            }
+        }
+    </script>
+
+</body>
+</html>

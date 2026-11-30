@@ -1,0 +1,25 @@
+# Dependencies
+node_modules
+
+# Environment variables
+.env
+.env.*
+
+# Git
+.git
+.gitignore
+
+# Logs
+*.log
+logs
+
+# Testing
+coverage
+
+# IDE files
+.vscode
+.idea
+
+# Operating system files
+.DS_Store
+Thumbs.db

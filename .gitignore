@@ -1,0 +1,35 @@
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Node.js dependencies
+node_modules/
+
+# Frontend build files
+dist/
+build/
+.angular/
+
+# Logs
+*.log
+logs/
+
+# Testing
+coverage/
+
+# Database data
+postgres-data/
+pgdata/
+
+# IDE configurations
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
