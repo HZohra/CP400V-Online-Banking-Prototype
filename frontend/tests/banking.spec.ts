@@ -15,8 +15,8 @@ test("demo banking lifecycle on mobile", async ({ page }) => {
   await page.getByLabel("First name").fill("Taylor");
   await page.getByLabel("Last name").fill("Park");
   await page.getByLabel("Email address").fill("taylor@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("Temporary24");
-  await page.getByLabel("Confirm password").fill("Temporary24");
+  await page.getByLabel("Password", { exact: true }).fill("Temporary123");
+  await page.getByLabel("Confirm password").fill("Temporary123");
   await button("Create account").click();
   await expect(
     page.getByRole("heading", { name: "Welcome back, Taylor." }),
@@ -67,7 +67,7 @@ test("demo banking lifecycle on mobile", async ({ page }) => {
   await expect(page.locator(".big")).toContainText("$5.00");
   await nav("Account");
   await button("Log out").click();
-  await login("taylor@example.test", "Temporary24");
+  await login("taylor@example.test", "Temporary123");
   await expect(page.locator(".big")).toContainText("$75.50");
 });
 test("real adapter handles an unavailable backend and expired session", async ({

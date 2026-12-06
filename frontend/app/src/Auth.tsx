@@ -108,7 +108,7 @@ export default function Auth({
                   required
                   type={visible ? "text" : "password"}
                   autoComplete={register ? "new-password" : "current-password"}
-                  minLength={register ? 8 : 1}
+                  minLength={register ? 12 : 1}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -124,7 +124,7 @@ export default function Auth({
             {register && (
               <>
                 <small>
-                  {password.length >= 8 ? "✓" : "○"} At least 8 characters
+                  {password.length >= 12 ? "✓" : "○"} At least 12 characters
                 </small>
                 <label>
                   Confirm password
