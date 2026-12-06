@@ -1,20 +1,26 @@
 const express = require("express");
-const { Pool } = require("pg");
+const pool = require("./db");
+const log = require("./utils/logger");
+const requestLogger = require("./middleware/requestLogger");
+const authRoutes = require("./routes/auth");
+
+// Refuse to start with missing or weak secrets
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    console.error("JWT_SECRET must be set and at least 32 characters long");
+    process.exit(1);
+}
 
 const app = express();
 const PORT = Number(process.env.BACKEND_PORT || 3000);
 
-app.use(express.json());
+app.disable("x-powered-by");
+// Exactly one proxy (Nginx) sits in front of the backend
+app.set("trust proxy", 1);
+app.use(requestLogger);
+app.use(express.json({ limit: "10kb" }));
 
-// Database connection configuration
-const pool = new Pool({
-    host: process.env.DB_HOST || "database",
-    port: Number(process.env.DB_PORT || 5432),
-    database: process.env.POSTGRES_DB,
-    user: process.env.POSTGRES_USER,
-    password: process.env.POSTGRES_PASSWORD,
-    connectionTimeoutMillis: 5000
-});
+// Authentication routes (/api/auth/* through Nginx)
+app.use("/auth", authRoutes);
 
 // API status
 app.get("/", (req, res) => {
@@ -49,6 +55,16 @@ app.get("/health/database", async (req, res) => {
             database: "disconnected"
         });
     }
+});
+
+// Unknown routes
+app.use((req, res) => res.status(404).json({ error: "Not found" }));
+
+// Central error handler: log details, return a generic message
+app.use((error, req, res, next) => {
+    const status = error.status && error.status < 500 ? error.status : 500;
+    if (status === 500) log("error", "unhandled_error", { message: error.message });
+    res.status(status).json({ error: status === 500 ? "Internal server error" : "Invalid request" });
 });
 
 // Start server
