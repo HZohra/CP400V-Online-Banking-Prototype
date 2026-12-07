@@ -3,6 +3,7 @@ const pool = require("./db");
 const log = require("./utils/logger");
 const requestLogger = require("./middleware/requestLogger");
 const authRoutes = require("./routes/auth");
+const accountRoutes = require("./routes/accounts");
 
 // Refuse to start with missing or weak secrets
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
@@ -21,6 +22,9 @@ app.use(express.json({ limit: "10kb" }));
 
 // Authentication routes (/api/auth/* through Nginx)
 app.use("/auth", authRoutes);
+
+// Banking routes (/api/accounts/* through Nginx)
+app.use("/accounts", accountRoutes);
 
 // API status
 app.get("/", (req, res) => {
