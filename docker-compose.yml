@@ -8,11 +8,22 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APP_DB_USER: ${APP_DB_USER:?set APP_DB_USER in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Scripts run in filename order, only when the volume is empty
+      - ./database/00-users.sql:/docker-entrypoint-initdb.d/00-users.sql:ro
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./database/zz-app-role.sh:/docker-entrypoint-initdb.d/zz-app-role.sh:ro
 
     networks:
       - database_network
@@ -38,8 +49,22 @@ services:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
       POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_USER: ${APP_DB_USER:?set APP_DB_USER in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+
+    # Container hardening
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
 
     expose:
       - "3000"
@@ -67,6 +92,12 @@ services:
 
     restart: unless-stopped
 
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 100
+
     expose:
       - "80"
 
@@ -84,6 +115,12 @@ services:
   nginx:
     image: nginx:alpine
     restart: unless-stopped
+
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 100
 
     ports:
       - "127.0.0.1:${FRONTEND_PORT}:80"

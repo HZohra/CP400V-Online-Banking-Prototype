@@ -82,7 +82,9 @@ Linux/macOS:
 cp .env.example .env
 ```
 
-Open `.env` and replace the placeholder database password and JWT secret with strong, unique development values.
+Open `.env` and replace the placeholder database passwords (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`) and `JWT_SECRET` (at least 32 characters, for example from `openssl rand -hex 32`) with strong, unique development values.
+
+Database initialization scripts only run on an empty volume. If you created the volume before the `users` table and application role were added, reset it with `docker compose down -v` (this deletes stored data).
 
 The `.env` file is excluded from Git and must not be committed or shared.
 
@@ -172,6 +174,17 @@ The backend should run as the non-root `node` user.
 Persistent storage was verified by inserting a sample database record, removing and recreating the PostgreSQL container, and retrieving the original record.
 
 Testing screenshots are available in `docs/screenshots/`.
+
+### Authentication Endpoints
+
+Sessions use a JWT in an HttpOnly, SameSite=Strict cookie. Writes also require the `X-CSRF-Token` header.
+
+| Method | Path               | Auth         | Purpose                      |
+| ------ | ------------------ | ------------ | ---------------------------- |
+| POST   | /api/auth/register | None         | Create a user                |
+| POST   | /api/auth/login    | None         | Starts a 15 minute session   |
+| GET    | /api/auth/me       | Session      | Current user                 |
+| POST   | /api/auth/logout   | Session+CSRF | Revokes the user's sessions  |
 
 ## 8. Managing Containers
 
