@@ -63,4 +63,7 @@ router.get("/:accountId", requireAccountOwner(), async (req, res) => {
     res.json({ account: publicAccount(rows[0]) });
 });
 
+// Deposit, withdraw and history for one account
+router.use("/:accountId", require("./transactions"));
+
 module.exports = router;
