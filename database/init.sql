@@ -48,3 +48,16 @@ DROP TRIGGER IF EXISTS transactions_append_only ON transactions;
 CREATE TRIGGER transactions_append_only
     BEFORE UPDATE OR DELETE ON transactions
     FOR EACH ROW EXECUTE FUNCTION prevent_transaction_changes();
+
+-- Every new user gets a chequing account automatically (no extra signup step)
+CREATE OR REPLACE FUNCTION create_default_account() RETURNS trigger AS $$
+BEGIN
+    INSERT INTO accounts (user_id, account_type) VALUES (NEW.id, 'chequing');
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS users_create_default_account ON users;
+CREATE TRIGGER users_create_default_account
+    AFTER INSERT ON users
+    FOR EACH ROW EXECUTE FUNCTION create_default_account();

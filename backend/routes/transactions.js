@@ -2,7 +2,8 @@ const express = require("express");
 const pool = require("../db");
 const log = require("../utils/logger");
 const { requireAccountOwner } = require("../middleware/ownership");
-const { withTransaction, parseAmount, parseDescription } = require("../utils/transaction");
+const { parseAmount, parseDescription } = require("../utils/transaction");
+const banking = require("../utils/banking");
 
 // Mounted at /accounts/:accountId. The parent router already runs requireAuth.
 const router = express.Router({ mergeParams: true });
@@ -37,19 +38,7 @@ router.post("/deposit", async (req, res) => {
     const input = readMoneyRequest(req, res);
     if (!input) return;
 
-    const transaction = await withTransaction(async (client) => {
-        const { rows } = await client.query(
-            "UPDATE accounts SET balance = balance + $1 WHERE id = $2 RETURNING balance",
-            [input.amount, req.accountId]
-        );
-        const result = await client.query(
-            `INSERT INTO transactions (account_id, type, amount, balance_after, description)
-             VALUES ($1, 'deposit', $2, $3, $4)
-             RETURNING id, type, amount, balance_after, related_account_id, description, created_at`,
-            [req.accountId, input.amount, rows[0].balance, input.description]
-        );
-        return result.rows[0];
-    });
+    const transaction = await banking.deposit({ accountId: req.accountId, ...input });
 
     log("info", "deposit", { userId: req.user.id, accountId: req.accountId, ip: req.ip });
     res.set("Cache-Control", "no-store");
@@ -60,24 +49,7 @@ router.post("/withdraw", async (req, res) => {
     const input = readMoneyRequest(req, res);
     if (!input) return;
 
-    const transaction = await withTransaction(async (client) => {
-        // The balance check and the subtraction are one statement, so two
-        // simultaneous withdrawals can never overdraw the account
-        const { rows } = await client.query(
-            `UPDATE accounts SET balance = balance - $1
-             WHERE id = $2 AND balance >= $1 RETURNING balance`,
-            [input.amount, req.accountId]
-        );
-        if (rows.length === 0) return null;
-
-        const result = await client.query(
-            `INSERT INTO transactions (account_id, type, amount, balance_after, description)
-             VALUES ($1, 'withdrawal', $2, $3, $4)
-             RETURNING id, type, amount, balance_after, related_account_id, description, created_at`,
-            [req.accountId, input.amount, rows[0].balance, input.description]
-        );
-        return result.rows[0];
-    });
+    const transaction = await banking.withdraw({ accountId: req.accountId, ...input });
 
     if (!transaction) {
         log("warn", "withdraw_insufficient_funds", { userId: req.user.id, accountId: req.accountId, ip: req.ip });
@@ -102,44 +74,8 @@ router.post("/transfer", async (req, res) => {
         return res.status(400).json({ error: "Cannot transfer to the same account" });
     }
 
-    const result = await withTransaction(async (client) => {
-        // Lock both accounts in id order. Two opposite transfers (A to B and B to A)
-        // then queue up instead of waiting on each other forever (deadlock).
-        const locked = await client.query(
-            "SELECT id, balance FROM accounts WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",
-            [req.accountId, toAccountId]
-        );
-        if (locked.rows.length !== 2) return { error: "destination_not_found" };
-
-        const source = locked.rows.find((row) => row.id === req.accountId);
-        const enough = await client.query("SELECT $1::numeric >= $2::numeric AS ok", [source.balance, input.amount]);
-        if (!enough.rows[0].ok) return { error: "insufficient_funds" };
-
-        const sourceUpdate = await client.query(
-            "UPDATE accounts SET balance = balance - $1 WHERE id = $2 RETURNING balance",
-            [input.amount, req.accountId]
-        );
-        const destUpdate = await client.query(
-            "UPDATE accounts SET balance = balance + $1 WHERE id = $2 RETURNING balance",
-            [input.amount, toAccountId]
-        );
-
-        // One row per account, linked by a shared transfer id
-        const transferId = (await client.query("SELECT gen_random_uuid() AS id")).rows[0].id;
-        const out = await client.query(
-            `INSERT INTO transactions
-                 (account_id, type, amount, balance_after, related_account_id, transfer_id, description)
-             VALUES ($1, 'transfer_out', $2, $3, $4, $5, $6)
-             RETURNING id, type, amount, balance_after, related_account_id, description, created_at`,
-            [req.accountId, input.amount, sourceUpdate.rows[0].balance, toAccountId, transferId, input.description]
-        );
-        await client.query(
-            `INSERT INTO transactions
-                 (account_id, type, amount, balance_after, related_account_id, transfer_id, description)
-             VALUES ($1, 'transfer_in', $2, $3, $4, $5, $6)`,
-            [toAccountId, input.amount, destUpdate.rows[0].balance, req.accountId, transferId, input.description]
-        );
-        return { transaction: out.rows[0], transferId };
+    const result = await banking.transfer({
+        fromAccountId: req.accountId, toAccountId, amount: input.amount, description: input.description
     });
 
     if (result.error === "destination_not_found") {

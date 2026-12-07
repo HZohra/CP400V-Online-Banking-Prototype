@@ -74,18 +74,18 @@ An account object:
 ```json
 { "id": 1, "accountType": "chequing", "balance": "70.50", "currency": "CAD", "createdAt": "2026-12-06T19:00:00.000Z" }
 ```
-`id` is a number. Registration does not create an account, so a new user opens one first.
+`id` is a number. Registering creates a **chequing account automatically** (balance `0.00`). A user can open a savings account with `POST /accounts`.
 
 ### GET /accounts
-List the logged-in user's accounts (the dashboard). Response `200`:
+List the logged-in user's accounts (the dashboard). This is the one endpoint shaped for the web frontend: a plain array, string ids, and the balance in **whole cents** (see section 5). Response `200`:
 ```json
-{ "accounts": [ { "id": 1, "accountType": "chequing", "balance": "70.50", "currency": "CAD", "createdAt": "..." } ] }
+[ { "id": "1", "name": "Chequing", "balance": 7050, "accountType": "chequing", "currency": "CAD" } ]
 ```
 
 ### POST /accounts
-Open an account. Requires CSRF.
+Open an additional account. Requires CSRF.
 
-Body: `{ "accountType": "chequing" }` where `accountType` is `chequing` or `savings`. A user can hold one of each. The new balance is `0.00`.
+Body: `{ "accountType": "savings" }` where `accountType` is `chequing` or `savings`. A user can hold one of each, so `chequing` returns `409` for a registered user. The new balance is `0.00`.
 
 Response `201`: `{ "account": { ... } }`. Errors: `400`, `409`.
 
@@ -130,13 +130,35 @@ History for one account, newest first. Query: `limit` (1 to 100, default 50) and
 
 Response `200`: `{ "transactions": [ ... ], "limit": 50, "offset": 0 }`. Errors: `400`, `404`.
 
-## 5. Behaviour guarantees
+## 5. Frontend routes (`/transactions`)
+
+These routes are shaped for the web frontend (`frontend/app/src/services/api.ts`). Money is **whole cents** (integer, for example `2550` is $25.50). They use the same banking code and the same rules as section 4. All require login, and the three `POST` routes require CSRF.
+
+### GET /transactions
+Every transaction across all of the user's accounts, newest first (at most 5000). Response `200`:
+```json
+[ { "id": "7", "accountId": "1", "type": "transfer", "amount": 750, "date": "2026-12-06T19:00:00.000Z", "description": "rent", "status": "completed" } ]
+```
+`type` is `deposit`, `withdraw`, `incoming` (money received) or `transfer` (money sent).
+
+### POST /transactions/deposit
+Body: `{ "accountId": "1", "amount": 2550, "description": "optional" }`. Response `204`. Errors: `400`, `404`.
+
+### POST /transactions/withdraw
+Same body. Response `204`. Errors: `400`, `404`, `422` (balance too low).
+
+### POST /transactions/transfer
+Body: `{ "accountId": "1", "amount": 750, "recipient": "friend@example.com", "description": "optional" }`.
+`accountId` is the account you send from. The money goes to the recipient's **chequing** account. Response `204`.
+Errors: `400` (bad amount, bad recipient, or same account), `404` (not your account, or recipient unknown), `422` (balance too low).
+
+## 6. Behaviour guarantees
 - A deposit, withdrawal or transfer and its history record(s) are written in one database transaction. Either all of it happens or none of it.
 - The balance check and the balance change for a withdrawal or transfer happen together, so simultaneous requests cannot overdraw an account.
 - Transfers lock both accounts in id order, so opposite transfers at the same time cannot deadlock.
 - The transaction history is append-only. Records cannot be edited or deleted.
 
-## 6. Example (browser JavaScript)
+## 7. Example (browser JavaScript)
 
 ```js
 // After login or register, keep the csrfToken from the response.
@@ -147,3 +169,13 @@ const res = await fetch("/api/accounts/1/transfer", {
 });
 const data = await res.json(); // check res.status: 201 on success, otherwise data.error
 ```
+
+## 8. Automated tests
+
+`backend/tests/api-test.js` runs about 50 checks against a live backend: login and CSRF, validation, ownership, transfers, race conditions, deadlocks and ledger totals. It creates its own random users. It needs no packages.
+
+```bash
+docker compose exec backend node tests/api-test.js
+```
+
+Or from a machine with Node 18+, through Nginx: `BASE=http://localhost:8080/api node backend/tests/api-test.js`. The last line shows `N passed, 0 failed`.

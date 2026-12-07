@@ -26,6 +26,9 @@ app.use("/auth", authRoutes);
 // Banking routes (/api/accounts/* through Nginx)
 app.use("/accounts", accountRoutes);
 
+// Frontend-shaped payment and history routes (/api/transactions/* through Nginx)
+app.use("/transactions", require("./routes/clientApi"));
+
 // API status
 app.get("/", (req, res) => {
     res.json({

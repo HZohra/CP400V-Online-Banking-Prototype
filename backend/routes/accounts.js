@@ -18,15 +18,22 @@ const publicAccount = (row) => ({
 
 router.use(requireAuth);
 
-// List the logged-in user's accounts (dashboard)
+// List the logged-in user's accounts (dashboard).
+// Shaped for the frontend: a plain array, string ids, balance in whole cents.
 router.get("/", async (req, res) => {
     const { rows } = await pool.query(
-        `SELECT id, account_type, balance, currency, created_at
+        `SELECT id, account_type, (balance * 100)::bigint AS cents, currency
          FROM accounts WHERE user_id = $1 ORDER BY id`,
         [req.user.id]
     );
     res.set("Cache-Control", "no-store");
-    res.json({ accounts: rows.map(publicAccount) });
+    res.json(rows.map((row) => ({
+        id: String(row.id),
+        name: row.account_type === "chequing" ? "Chequing" : "Savings",
+        balance: Number(row.cents),
+        accountType: row.account_type,
+        currency: row.currency
+    })));
 });
 
 // Open a new account
