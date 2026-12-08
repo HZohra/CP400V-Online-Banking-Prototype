@@ -1,11 +1,24 @@
-# Base image
+
+# Stage 1: Build the React application
+FROM node:24-alpine AS build
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+
+ENV VITE_USE_MOCK_API=false
+ENV VITE_API_BASE_URL=/api
+
+RUN npm run build
+
+# Stage 2: Serve the React application
 FROM nginx:alpine
 
-# Copy frontend testing page
-COPY index.html /usr/share/nginx/html/index.html
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 
-# Internal frontend port
 EXPOSE 80
 
-# Start web server
 CMD ["nginx", "-g", "daemon off;"]
