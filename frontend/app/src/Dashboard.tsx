@@ -48,6 +48,7 @@ function HistoryChart({ total, tx }: { total: number; tx: Transaction[] }) {
             </button>
           ))}
       </div>
+      {tx.length >= 5000 && <small>Showing balance history for the latest 5,000 transactions.</small>}
       <div
         role="img"
         aria-label={

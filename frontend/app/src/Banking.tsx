@@ -66,6 +66,7 @@ export function Transactions({ items }: { items: Transaction[] }) {
             </select>
           </label>
         </div>
+        {items.length >= 5000 && <small>Showing the latest 5,000 transactions.</small>}
         <Rows items={result.slice((page - 1) * 10, page * 10)} />
         {result.length > 10 && (
           <footer>

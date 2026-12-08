@@ -1,11 +1,10 @@
-# Base image
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
 FROM nginx:alpine
-
-# Copy frontend testing page
-COPY index.html /usr/share/nginx/html/index.html
-
-# Internal frontend port
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 EXPOSE 80
-
-# Start web server
-CMD ["nginx", "-g", "daemon off;"]
