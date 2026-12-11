@@ -6,20 +6,20 @@ This project demonstrates a containerized cloud architecture for an online banki
 
 The proposed application supports simulated banking operations, including user registration, authentication, account balance inquiries, transaction history, deposits, withdrawals, and money transfers.
 
-The current implementation provides a working local infrastructure that demonstrates service communication, network isolation, health monitoring, and persistent database storage. Banking functionality and authentication will be integrated during application development.
+The current implementation runs the complete application locally with Docker Compose: a React banking interface, a Node.js and Express API with authentication and banking operations, and a PostgreSQL database. It also demonstrates service communication, network isolation, health monitoring, and persistent database storage.
 
 ## 2. Technology Stack
 
 | Component           | Technology                                              |
 | ------------------- | ------------------------------------------------------- |
-| Frontend            | HTML (infrastructure testing; React or Angular planned) |
+| Frontend            | React and TypeScript (built with Vite, served by Nginx) |
 | Backend             | Node.js 24 and Express                                  |
 | Database            | PostgreSQL 16                                           |
 | Reverse Proxy       | Nginx                                                   |
 | Containerization    | Docker                                                  |
 | Local Orchestration | Docker Compose                                          |
 | API Communication   | REST API and JSON                                       |
-| Authentication      | JWT and bcrypt (planned)                                |
+| Authentication      | JWT and bcrypt                                          |
 | Version Control     | Git and GitHub                                          |
 
 ## 3. Architecture
@@ -101,7 +101,7 @@ Open the following URL in a browser:
 
 http://localhost:8080
 
-The infrastructure testing page provides options to check backend availability and database connectivity.
+The React banking interface lets you register, log in, view balances and transaction history, deposit, withdraw, and transfer money to another registered user by email. Use fictional details only.
 
 ## 6. Service Configuration
 
@@ -175,6 +175,36 @@ Persistent storage was verified by inserting a sample database record, removing 
 
 Testing screenshots are available in `docs/screenshots/`.
 
+### Banking API Tests
+
+Run the automated banking test script (49 checks covering authentication, CSRF, deposits, withdrawals, input validation, transfers, access to other users' accounts, concurrency, and ledger totals):
+
+```bash
+docker compose exec backend node tests/api-test.js
+```
+
+The output should end with `49 passed, 0 failed`.
+
+### Authentication Security Tests
+
+From a Bash shell (Linux/macOS, or Git Bash on Windows), with the stack running:
+
+```bash
+bash security-tests/auth-test.sh
+```
+
+Every line should start with `PASS`.
+
+### Database Outage Behaviour
+
+```bash
+docker compose stop database
+curl -i http://localhost:8080/api/health/database
+docker compose start database
+```
+
+While the database is stopped, the database health check returns `503`; the backend stays up and reconnects automatically after the database restarts.
+
 ### Authentication Endpoints
 
 Sessions use a JWT in an HttpOnly, SameSite=Strict cookie. Writes also require the `X-CSRF-Token` header.
@@ -185,6 +215,19 @@ Sessions use a JWT in an HttpOnly, SameSite=Strict cookie. Writes also require t
 | POST   | /api/auth/login    | None         | Starts a 15 minute session   |
 | GET    | /api/auth/me       | Session      | Current user                 |
 | POST   | /api/auth/logout   | Session+CSRF | Revokes the user's sessions  |
+
+### Banking Endpoints
+
+All banking routes require a session; writes also require the `X-CSRF-Token` header. The full reference is in `docs/API.md`.
+
+| Method | Path                       | Purpose                                   |
+| ------ | -------------------------- | ----------------------------------------- |
+| GET    | /api/accounts              | List the user's accounts and balances     |
+| POST   | /api/accounts              | Open a savings account                    |
+| GET    | /api/transactions          | Full transaction history                  |
+| POST   | /api/transactions/deposit  | Deposit funds                             |
+| POST   | /api/transactions/withdraw | Withdraw funds if the balance allows      |
+| POST   | /api/transactions/transfer | Transfer funds to another user by email   |
 
 ## 8. Managing Containers
 
@@ -230,7 +273,5 @@ Team members should work on their assigned branches and submit pull requests to 
 ## 10. Current Prototype Limitations
 
 The current prototype runs on a single local Docker host. It does not implement multi-node orchestration, automatic scaling, database replication, production-grade disaster recovery, or high availability.
-
-The frontend and backend currently provide infrastructure testing functionality. Complete banking operations and authentication will be integrated by the development team.
 
 The proposed cloud architecture will address production-level scalability, availability, security, and fault tolerance.
